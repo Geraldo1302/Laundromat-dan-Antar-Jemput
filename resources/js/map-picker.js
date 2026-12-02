@@ -1,0 +1,179 @@
+/**
+ * MODUL VII (frontend) — komponen Alpine "mapPicker" untuk memilih lokasi lewat peta.
+ * Leaflet & CSS-nya dimuat malas (lazy) hanya di halaman yang memakai peta,
+ * dan di-bundle oleh Vite sehingga CSP script tetap 'self'.
+ * Tile: OpenStreetMap. Pencarian alamat: Nominatim (diizinkan di connect-src).
+ */
+const EARTH_KM = 6371.0088;
+
+/** Jarak garis lurus (haversine), 1 desimal — sama dengan ShippingFeeService di server. */
+function distanceKm(a, b) {
+    const rad = (d) => (d * Math.PI) / 180;
+    const dLat = rad(b.lat - a.lat);
+    const dLng = rad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+
+    return Math.round(EARTH_KM * 2 * Math.asin(Math.min(1, Math.sqrt(h))) * 10) / 10;
+}
+
+/** Zona & ongkir menurut jarak — aturan sama dengan ShippingFeeService::forDistance(). */
+function quoteFor(km, tariff) {
+    const [z1, z2, z3] = tariff.zones.map((z) => z.fee);
+    if (km <= 3) return { zone: 'Zona 1 (0-3 km)', fee: z1, extraKm: 0, extraFee: 0 };
+    if (km <= 7) return { zone: 'Zona 2 (3-7 km)', fee: z2, extraKm: 0, extraFee: 0 };
+    if (km <= 12) return { zone: 'Zona 3 (7-12 km)', fee: z3, extraKm: 0, extraFee: 0 };
+    const over = Math.ceil(Math.round((km - 12) * 10) / 10);
+
+    return { zone: `Di atas 12 km (+${over} km)`, fee: z3 + over * tariff.extra_per_km, extraKm: over, extraFee: over * tariff.extra_per_km };
+}
+
+export function registerMapPicker(Alpine) {
+    Alpine.data('mapPicker', (cfg) => {
+    // Objek Leaflet disimpan di closure (bukan data reaktif) agar tidak dibungkus Proxy Alpine.
+    let L = null;
+    let map = null;
+    let marker = null;
+    let line = null;
+    let pinIcon = null;
+
+    return {
+        lat: cfg.lat,
+        lng: cfg.lng,
+        distance: null,
+        zone: '',
+        fee: 0,
+        extraKm: 0,
+        extraFee: 0,
+        withinRange: true,
+        query: '',
+        status: '',
+
+        async init() {
+            const [leaflet] = await Promise.all([
+                import('leaflet'),
+                import('leaflet/dist/leaflet.css'),
+            ]);
+            L = leaflet.default;
+            // Pin berbasis SVG inline (tanpa file gambar) -> tidak bergantung pada CSP/path aset.
+            pinIcon = L.divIcon({
+                className: 'wg-pin',
+                html: '<svg width="32" height="42" viewBox="0 0 32 42" xmlns="http://www.w3.org/2000/svg"><path d="M16 0C7.2 0 0 7.1 0 15.9 0 27.8 16 42 16 42s16-14.2 16-26.1C32 7.1 24.8 0 16 0z" fill="#0ea5e9" stroke="#0369a1" stroke-width="1.5"/><circle cx="16" cy="16" r="6" fill="#fff"/></svg>',
+                iconSize: [32, 42],
+                iconAnchor: [16, 42],
+            });
+
+            map = L.map(this.$refs.map).setView([this.lat, this.lng], cfg.hasPoint ? 16 : 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap',
+            }).addTo(map);
+
+            // Titik outlet + info tarif (opsional, hanya di form alamat pelanggan).
+            if (cfg.tariff) {
+                const o = cfg.tariff.outlet;
+                L.circleMarker([o.lat, o.lng], { radius: 9, color: '#0369a1', weight: 3, fillColor: '#38bdf8', fillOpacity: 0.9 })
+                    .addTo(map).bindTooltip('Outlet WashGo', { permanent: true, direction: 'top', offset: [0, -8] });
+                if (! cfg.hasPoint) map.setView([o.lat, o.lng], 13);
+            }
+
+            if (cfg.hasPoint) this.place(this.lat, this.lng);
+            else { this.lat = ''; this.lng = ''; }
+
+            map.on('click', (e) => this.place(e.latlng.lat, e.latlng.lng, true));
+        },
+
+        place(lat, lng, reverse = false) {
+            this.lat = Number(lat).toFixed(7);
+            this.lng = Number(lng).toFixed(7);
+
+            if (! marker) {
+                marker = L.marker([lat, lng], { draggable: true, icon: pinIcon }).addTo(map);
+                marker.on('dragend', () => {
+                    const p = marker.getLatLng();
+                    this.place(p.lat, p.lng, true);
+                });
+            } else {
+                marker.setLatLng([lat, lng]);
+            }
+
+            this.status = `Titik dipilih: ${this.lat}, ${this.lng}`;
+            this.updateQuote(lat, lng);
+            if (reverse) this.reverse(lat, lng);
+        },
+
+        /** Hitung jarak outlet -> titik terpilih beserta zona & ongkir, lalu gambar garis di peta. */
+        updateQuote(lat, lng) {
+            if (! cfg.tariff) return;
+            const o = cfg.tariff.outlet;
+            const km = distanceKm(o, { lat: Number(lat), lng: Number(lng) });
+            const q = quoteFor(km, cfg.tariff);
+
+            this.distance = km;
+            this.zone = q.zone;
+            this.fee = q.fee;
+            this.extraKm = q.extraKm;
+            this.extraFee = q.extraFee;
+            this.withinRange = km <= cfg.tariff.max_km;
+
+            if (line) map.removeLayer(line);
+            line = L.polyline([[o.lat, o.lng], [Number(lat), Number(lng)]], { color: '#0ea5e9', weight: 3, dashArray: '6 6' }).addTo(map);
+        },
+
+        get distanceText() {
+            return this.distance === null ? '' : this.distance.toFixed(1).replace('.', ',') + ' km';
+        },
+
+        get extraText() {
+            const rp = (n) => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+
+            return `Melebihi 12 km: +${this.extraKm} km × ${rp(cfg.tariff.extra_per_km)} = ${rp(this.extraFee)} (tambahan ${rp(cfg.tariff.extra_per_km)} per 1 km)`;
+        },
+
+        get feeText() {
+            return 'Rp ' + new Intl.NumberFormat('id-ID').format(this.fee);
+        },
+
+        async search() {
+            if (this.query.trim().length < 3) { this.status = 'Ketik minimal 3 huruf.'; return; }
+            this.status = 'Mencari…';
+            try {
+                const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&q=' + encodeURIComponent(this.query));
+                const data = await res.json();
+                if (! data.length) { this.status = 'Lokasi tidak ditemukan.'; return; }
+                const { lat, lon, display_name } = data[0];
+                map.setView([lat, lon], 17);
+                this.place(parseFloat(lat), parseFloat(lon));
+                this.fillAddress(display_name);
+            } catch (e) {
+                this.status = 'Pencarian gagal. Klik peta secara manual.';
+            }
+        },
+
+        async reverse(lat, lng) {
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                const data = await res.json();
+                if (data.display_name) this.fillAddress(data.display_name);
+            } catch (e) { /* alamat diisi manual */ }
+        },
+
+        /** Isi alamat otomatis hanya bila pelanggan belum menulis apa pun. */
+        fillAddress(text) {
+            const el = this.$refs.address;
+            if (el && ! el.value.trim()) el.value = text;
+        },
+
+        locate() {
+            if (! navigator.geolocation) { this.status = 'Browser tidak mendukung geolokasi.'; return; }
+            this.status = 'Mengambil lokasi…';
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    map.setView([pos.coords.latitude, pos.coords.longitude], 17);
+                    this.place(pos.coords.latitude, pos.coords.longitude, true);
+                },
+                () => { this.status = 'Izin lokasi ditolak. Klik peta secara manual.'; },
+            );
+        },
+    };
+    });
+}

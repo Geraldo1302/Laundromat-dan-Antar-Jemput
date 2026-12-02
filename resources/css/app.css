@@ -1,0 +1,162 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* ==========================================================================
+   WashGo — Clean, Bright & Friendly (Light Mode)
+   Palet: putih / slate-50 · primer sky-500 · aksen amber-400 · teks slate-800/600
+   ========================================================================== */
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+    --animate-float: float 6s ease-in-out infinite;
+    --animate-float-slow: float 8s ease-in-out infinite reverse;
+
+    @keyframes float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+    }
+}
+
+@layer base {
+    html { color-scheme: light; scroll-behavior: smooth; }
+    body { @apply font-sans text-slate-600 antialiased; }
+    h1, h2, h3, h4 { @apply text-slate-800; }
+    [x-cloak] { display: none !important; }
+    ::selection { background: rgb(14 165 233 / 0.25); }
+    @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+    }
+}
+
+/* ---------- Komponen ---------- */
+@utility card {
+    @apply rounded-2xl border border-slate-100 bg-white shadow-sm;
+}
+/* Alias lama agar view yang belum dirombak tetap konsisten. */
+@utility glass {
+    @apply rounded-2xl border border-slate-100 bg-white shadow-sm;
+}
+@utility glass-strong {
+    @apply rounded-3xl border border-sky-100 bg-white shadow-md shadow-sky-100/50;
+}
+
+@utility btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-200 disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+    @apply btn bg-sky-500 text-white shadow-md shadow-sky-200/70 hover:bg-sky-600;
+}
+@utility btn-accent {
+    @apply btn bg-amber-400 text-slate-900 shadow-md shadow-amber-200/70 hover:bg-amber-300;
+}
+@utility btn-ghost {
+    @apply btn border border-slate-200 bg-white text-slate-700 hover:border-sky-200 hover:bg-sky-50 hover:text-sky-700;
+}
+@utility btn-danger {
+    @apply btn border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100;
+}
+@utility btn-sm { @apply px-3.5 py-1.5 text-xs; }
+
+@utility input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-sky-500 focus:outline-none focus:ring-4 focus:ring-sky-100;
+}
+@utility label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
+@utility error-text { @apply mt-1 text-xs font-medium text-rose-600; }
+@utility badge { @apply inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium; }
+@utility gradient-text { @apply bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent; }
+
+@layer components {
+    select.input { @apply pr-8; }
+    .input[aria-invalid="true"], .input:user-invalid { @apply border-rose-400 ring-4 ring-rose-100; }
+    .table-glass { @apply w-full text-left text-sm; }
+    .table-glass thead th { @apply whitespace-nowrap bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500; }
+    .table-glass tbody td { @apply border-b border-slate-100 px-4 py-3 align-middle; }
+    .table-glass tbody tr:hover { @apply bg-sky-50/40; }
+
+    /* Latar bertema laundry: pola ikon tipis berwarna biru langit yang TAJAM (tanpa blur / campuran warna),
+       di atas gradasi putih-biru bersih. Pola memudar ke tengah agar teks dan kartu tetap terbaca jelas. */
+    .bg-laundry-pattern {
+        position: relative;
+        isolation: isolate;
+        background: linear-gradient(180deg, #f4faff 0%, #ffffff 55%, #f4faff 100%);
+    }
+    .bg-laundry-pattern::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%237dd3fc' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 20h18l4 7-6 4v15H26V31l-6-4z'/%3E%3Crect x='84' y='18' width='28' height='32' rx='5'/%3E%3Ccircle cx='98' cy='36' r='7'/%3E%3Ccircle cx='34' cy='96' r='6'/%3E%3Cpath d='M86 100h30M90 100l11-9 11 9'/%3E%3C/g%3E%3Ccircle cx='50' cy='82' r='3' fill='%23bae6fd'/%3E%3Ccircle cx='62' cy='104' r='2' fill='%23bae6fd'/%3E%3Ccircle cx='122' cy='70' r='2.5' fill='%23bae6fd'/%3E%3C/svg%3E");
+        background-repeat: repeat;
+        opacity: 0.55;
+        /* Pudar halus ke arah tengah-bawah supaya konten tidak "bertabrakan" dengan pola. */
+        -webkit-mask-image: radial-gradient(ellipse at 50% 40%, transparent 0%, rgba(0, 0, 0, 0.55) 55%, #000 100%);
+        mask-image: radial-gradient(ellipse at 50% 40%, transparent 0%, rgba(0, 0, 0, 0.55) 55%, #000 100%);
+    }
+}
+
+/* =====================================================================
+   ANIMASI & KOMPONEN UI (welcome, halaman, badge, toast, modal)
+   ===================================================================== */
+@keyframes wg-fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes wg-pop { 0% { opacity: 0; transform: scale(0.85); } 60% { transform: scale(1.04); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes wg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes wg-spin-slow { to { transform: rotate(360deg); } }
+@keyframes wg-bubble { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 25% { opacity: 0.75; } 100% { transform: translateY(-170px) scale(1.1); opacity: 0; } }
+@keyframes wg-progress { from { width: 100%; } to { width: 0; } }
+@keyframes wg-badge-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55); } 50% { box-shadow: 0 0 0 6px rgba(244, 63, 94, 0); } }
+@keyframes wg-slide-in { from { opacity: 0; transform: translateX(28px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* Isi halaman muncul berurutan (stagger) */
+.wg-enter > * { animation: wg-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.wg-enter > *:nth-child(2) { animation-delay: 0.06s; }
+.wg-enter > *:nth-child(3) { animation-delay: 0.12s; }
+.wg-enter > *:nth-child(4) { animation-delay: 0.18s; }
+.wg-enter > *:nth-child(5) { animation-delay: 0.24s; }
+.wg-enter > *:nth-child(6) { animation-delay: 0.3s; }
+.wg-enter > *:nth-child(n + 7) { animation-delay: 0.36s; }
+
+/* Animasi masuk & hover kartu ditangani GSAP (resources/js/motion.js) — jangan beri transition transform di sini. */
+
+/* Dashboard: hanya kartu yang bisa diklik yang terangkat sedikit (CSS, tanpa JS) */
+a.card:hover, a.glass-strong:hover { transform: translateY(-2px); }
+
+/* Lenis (smooth scroll) */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* Judul per kata: tiap kata dibungkus topeng agar naik dari bawah garis teks */
+.wg-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.14em; margin-bottom: -0.14em; }
+.wg-wi { display: inline-block; will-change: transform; }
+
+/* Cetak: pastikan semua konten terlihat walau belum ter-scroll */
+@media print {
+    .wg-wi, .card, .glass, .glass-strong { opacity: 1 !important; visibility: visible !important; transform: none !important; }
+}
+
+/* Angka pemberitahuan di menu */
+.wg-badge {
+    display: inline-grid; min-width: 1.4rem; height: 1.4rem; place-items: center; padding: 0 0.35rem;
+    border-radius: 9999px; background: #f43f5e; color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1;
+    animation: wg-badge-pulse 2s infinite;
+}
+
+/* Sambutan (welcome) setelah login */
+.wg-welcome-card { animation: wg-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.wg-welcome-icon { animation: wg-float 2.6s ease-in-out infinite; }
+.wg-welcome-drum { animation: wg-spin-slow 5s linear infinite; transform-origin: center; }
+.wg-bubble { position: absolute; bottom: 0; border-radius: 9999px; border: 2px solid rgba(14, 165, 233, 0.35); background: rgba(186, 230, 253, 0.35); animation: wg-bubble 3.4s ease-in infinite; }
+
+/* Toast & modal */
+.wg-toast { animation: wg-slide-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.wg-toast-bar { animation: wg-progress 5.5s linear forwards; }
+.wg-modal-panel { animation: wg-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+.wg-pin{background:transparent;border:0}

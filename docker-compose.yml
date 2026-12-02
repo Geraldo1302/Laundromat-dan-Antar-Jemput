@@ -1,0 +1,36 @@
+# MODUL VII — Menjalankan WashGo + MySQL:   docker compose up -d --build
+services:
+  app:
+    build: .
+    image: washgo:latest
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    env_file: .env.production
+    environment:
+      TRUSTED_PROXIES: "*"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - storage:/var/www/html/storage
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-washgo}
+      MYSQL_USER: ${DB_USERNAME:-washgo}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?isi DB_ROOT_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dbdata:
+  storage:
