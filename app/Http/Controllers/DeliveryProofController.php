@@ -14,8 +14,17 @@ class DeliveryProofController extends Controller
         Gate::authorize('viewDeliveryProof', $order);
 
         $path = $order->delivery_proof;
-        abort_if(! $path || ! Storage::disk('local')->exists($path), 404, 'Foto bukti penerimaan tidak ditemukan.');
 
-        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, max-age=300']);
+        abort_if(
+            ! $path || ! Storage::disk('supabase')->exists($path),
+            404,
+            'Foto bukti penerimaan tidak ditemukan.'
+        );
+
+        return Storage::disk('supabase')->response(
+            $path,
+            null,
+            ['Cache-Control' => 'private, max-age=300']
+        );
     }
 }

@@ -18,13 +18,22 @@ class CourierApplicationController extends Controller
 
     public function index(Request $request)
     {
-        $tab = array_key_exists((string) $request->query('tab'), self::TABS) ? $request->query('tab') : CourierProfile::PENDING;
+        $tab = array_key_exists(
+            (string) $request->query('tab'),
+            self::TABS
+        ) ? $request->query('tab') : CourierProfile::PENDING;
 
         return view('admin.courier-applications.index', [
             'tab' => $tab,
             'tabs' => self::TABS,
-            'counts' => collect(self::TABS)->map(fn ($label, $status) => CourierProfile::where('status', $status)->count()),
-            'profiles' => CourierProfile::where('status', $tab)->with('user')->latest()->paginate(15)->withQueryString(),
+            'counts' => collect(self::TABS)->map(
+                fn ($label, $status) => CourierProfile::where('status', $status)->count()
+            ),
+            'profiles' => CourierProfile::where('status', $tab)
+                ->with('user')
+                ->latest()
+                ->paginate(15)
+                ->withQueryString(),
         ]);
     }
 
@@ -32,7 +41,10 @@ class CourierApplicationController extends Controller
     {
         $profile->load(['user', 'reviewer']);
 
-        return view('admin.courier-applications.show', ['profile' => $profile, 'documents' => CourierProfile::DOCUMENTS]);
+        return view('admin.courier-applications.show', [
+            'profile' => $profile,
+            'documents' => CourierProfile::DOCUMENTS
+        ]);
     }
 
     /** Dokumen verifikasi disajikan lewat route terotorisasi (disk privat). */
@@ -41,18 +53,34 @@ class CourierApplicationController extends Controller
         abort_unless(isset(CourierProfile::DOCUMENTS[$type]), 404);
 
         $path = $profile->{CourierProfile::DOCUMENTS[$type][0]};
-        abort_unless($path && Storage::disk('local')->exists($path), 404, 'Dokumen tidak ditemukan.');
 
-        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store']);
+        abort_unless(
+            $path && Storage::disk('supabase')->exists($path),
+            404,
+            'Dokumen tidak ditemukan.'
+        );
+
+        return Storage::disk('supabase')->response(
+            $path,
+            null,
+            ['Cache-Control' => 'private, no-store']
+        );
     }
 
     public function approve(Request $request, CourierProfile $profile)
     {
-        abort_unless($profile->status !== CourierProfile::APPROVED, 422, 'Pendaftaran ini sudah disetujui.');
+        abort_unless(
+            $profile->status !== CourierProfile::APPROVED,
+            422,
+            'Pendaftaran ini sudah disetujui.'
+        );
 
         // Dokumen SIM yang kedaluwarsa tidak boleh disetujui.
         if ($profile->sim_expires_at->isPast()) {
-            return back()->with('error', 'SIM sudah kedaluwarsa. Tolak pendaftaran dengan alasan SIM tidak berlaku.');
+            return back()->with(
+                'error',
+                'SIM sudah kedaluwarsa. Tolak pendaftaran dengan alasan SIM tidak berlaku.'
+            );
         }
 
         $profile->status = CourierProfile::APPROVED;
@@ -63,8 +91,14 @@ class CourierApplicationController extends Controller
 
         $profile->user->forceFill(['is_active' => true])->save();
 
-        return redirect()->route('admin.courier-applications.index', ['tab' => CourierProfile::APPROVED])
-            ->with('success', "Kurir {$profile->user->name} disetujui dan akunnya diaktifkan. Beri tahu yang bersangkutan agar bisa login.");
+        return redirect()
+            ->route('admin.courier-applications.index', [
+                'tab' => CourierProfile::APPROVED
+            ])
+            ->with(
+                'success',
+                "Kurir {$profile->user->name} disetujui dan akunnya diaktifkan. Beri tahu yang bersangkutan agar bisa login."
+            );
     }
 
     public function reject(Request $request, CourierProfile $profile)
@@ -84,7 +118,13 @@ class CourierApplicationController extends Controller
 
         $profile->user->forceFill(['is_active' => false])->save();
 
-        return redirect()->route('admin.courier-applications.index', ['tab' => CourierProfile::REJECTED])
-            ->with('success', "Pendaftaran {$profile->user->name} ditolak.");
+        return redirect()
+            ->route('admin.courier-applications.index', [
+                'tab' => CourierProfile::REJECTED
+            ])
+            ->with(
+                'success',
+                "Pendaftaran {$profile->user->name} ditolak."
+            );
     }
 }
