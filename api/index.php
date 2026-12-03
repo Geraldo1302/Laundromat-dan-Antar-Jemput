@@ -1,8 +1,16 @@
 <?php
 
-ini_set('display_errors', '1');
-ini_set('display_startup_errors', '1');
-error_reporting(E_ALL);
+// Tes cepat: buka URL/?ping=1 untuk memastikan PHP berjalan
+if (isset($_GET['ping'])) {
+    header('Content-Type: text/plain');
+    echo 'PHP_OK: ' . PHP_VERSION;
+    exit;
+}
+
+// Pastikan server variables mengarah ke public/index.php agar routing Laravel tidak blank
+$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/../public/index.php';
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['PHP_SELF'] = '/index.php';
 
 $tmpDirs = [
     '/tmp/storage/framework/views',
