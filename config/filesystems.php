@@ -5,6 +5,19 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Payment Proof Storage Disk
+    |--------------------------------------------------------------------------
+    |
+    | Bukti pembayaran menggunakan disk public saat testing agar sesuai
+    | dengan Storage::fake('public') pada pengujian.
+    | Di production, bukti pembayaran disimpan ke Supabase.
+    |
+    */
+
+    'payment_proofs_disk' => env('PAYMENT_PROOFS_DISK', 'supabase'),
+
     'disks' => [
 
         'local' => [

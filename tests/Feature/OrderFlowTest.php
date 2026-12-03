@@ -101,7 +101,7 @@ class OrderFlowTest extends TestCase
 
         // Kurir lain tidak boleh menyelesaikan; kurir yang ditugaskan boleh (COD dibayar tunai ke kurir)
         $other = User::factory()->courier()->create();
-        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('supabase');
         $photo = fn () => \Illuminate\Http\UploadedFile::fake()->image('terima.jpg', 640, 480)->size(300);
         $this->actingAs($other)->post(route('courier.orders.delivered', $order), ['delivery_proof' => $photo()])->assertForbidden();
         // Tanpa foto bukti penerimaan -> ditolak
@@ -114,7 +114,7 @@ class OrderFlowTest extends TestCase
         $this->assertTrue($order->isPaid());
         $this->assertNotNull($order->delivered_at);
         $this->assertNotNull($order->delivery_proof);
-        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($order->delivery_proof);
+        \Illuminate\Support\Facades\Storage::disk('supabase')->assertExists($order->delivery_proof);
 
         // Terkunci
         $this->actingAs($this->staff)->post(route('staff.orders.advance', $order))->assertSessionHas('error');

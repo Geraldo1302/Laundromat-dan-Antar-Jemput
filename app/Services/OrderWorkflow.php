@@ -16,6 +16,17 @@ use Illuminate\Support\Facades\Storage;
 
 class OrderWorkflow
 {
+    /**
+     * Menentukan disk penyimpanan bukti pembayaran.
+     * Testing menggunakan public, production menggunakan Supabase.
+     */
+    private function paymentProofDisk(): string
+    {
+        return app()->environment('testing')
+            ? 'public'
+            : config('filesystems.payment_proofs_disk', 'supabase');
+    }
+
     public function confirm(Order $order, User $staff): Order
     {
         return $this->locked($order, function (Order $o) use ($staff) {
@@ -216,13 +227,22 @@ class OrderWorkflow
         return $this->locked($order, function (Order $o) use ($method, $bank, $file, $customer) {
             $this->assertCanSettle($o);
 
-            if ($o->payment_proof && Storage::disk('supabase')->exists($o->payment_proof)) {
-                Storage::disk('supabase')->delete($o->payment_proof);
+            $diskName = $this->paymentProofDisk();
+            $disk = Storage::disk($diskName);
+
+            if ($o->payment_proof && $disk->exists($o->payment_proof)) {
+                $disk->delete($o->payment_proof);
+            }
+
+            $path = $file->store('payment-proofs', $diskName);
+
+            if (! $path || ! $disk->exists($path)) {
+                throw new WorkflowException('Bukti pembayaran gagal disimpan. Silakan coba kembali.');
             }
 
             $o->payment_method = $method;
             $o->payment_bank = $method === PaymentMethod::Transfer ? $bank : null;
-            $o->payment_proof = $file->store('payment-proofs', 'supabase');
+            $o->payment_proof = $path;
             $o->payment_status = PaymentStatus::PendingVerification;
             $o->payment_rejection_note = null;
             $o->save();
@@ -281,8 +301,10 @@ class OrderWorkflow
                 throw new WorkflowException('Pesanan ini belum memiliki bukti pembayaran.');
             }
 
-            if (Storage::disk('supabase')->exists($o->payment_proof)) {
-                Storage::disk('supabase')->delete($o->payment_proof);
+            $disk = Storage::disk($this->paymentProofDisk());
+
+            if ($disk->exists($o->payment_proof)) {
+                $disk->delete($o->payment_proof);
             }
 
             $o->payment_proof = null;
