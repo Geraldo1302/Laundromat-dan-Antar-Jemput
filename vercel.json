@@ -8,10 +8,13 @@
             "includeFiles": "{app,bootstrap,config,database,resources,routes,storage,vendor}/**"
         }
     },
-    "rewrites": [
+    "routes": [
         {
-            "source": "/(.*)",
-            "destination": "/api/index.php"
+            "handle": "filesystem"
+        },
+        {
+            "src": "/(.*)",
+            "dest": "/api/index.php"
         }
     ]
 }
