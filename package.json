@@ -1,6 +1,7 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
     "private": true,
+    "type": "commonjs",
     "scripts": {
         "build": "vite build",
         "dev": "vite"
