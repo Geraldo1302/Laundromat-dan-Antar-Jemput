@@ -2,13 +2,13 @@
 - MODUL VII (frontend) — komponen Alpine "mapPicker" untuk memilih lokasi lewat peta.
 - Leaflet & CSS-nya dimuat malas (lazy) hanya di halaman yang memakai peta,
 - dan di-bundle oleh Vite sehingga CSP script tetap 'self'.
-- Tile: OpenStreetMap. Pencarian alamat: Nominatim wilayah Indonesia.
+- Tile: OpenStreetMap. Pencarian alamat: Nominatim wilayah Indonesia + fallback bertingkat.
  */
 const EARTH_KM = 6371.0088;
 const INDONESIA_CENTER = [-2.5489, 118.0149];
 const INDONESIA_BOUNDS = [
-    [-11.5, 94.5], // Barat Daya Indonesia (Sabang / Pulau Rote)
-    [6.5, 141.5],  // Timur Laut Indonesia (Miangas / Merauke)
+    [-11.5, 94.5],
+    [6.5, 141.5],
 ];
 
 /** Jarak garis lurus (haversine), 1 desimal — sama dengan ShippingFeeService di server. */
@@ -30,6 +30,41 @@ function quoteFor(km, tariff) {
     const over = Math.ceil(Math.round((km - 12) * 10) / 10);
 
     return { zone: `Di atas 12 km (+${over} km)`, fee: z3 + over * tariff.extra_per_km, extraKm: over, extraFee: over * tariff.extra_per_km };
+}
+
+/** Susun variasi query dari paling spesifik hingga tingkat desa/kecamatan agar Nominatim tetap menemukan area alamat. */
+function buildSearchCandidates(rawQuery) {
+    const original = rawQuery.trim();
+    const candidates = [original];
+
+    // Bersihkan detail rumah (No, RT/RW, Blok, Gang, Kode Pos, singkatan KAB./KEC./ID)
+    const cleaned = original
+        .replace(/\b(rt|rw)\.?\s*\d+(\s*\/\s*(rt|rw)?\.?\s*\d+)?/gi, ' ')
+        .replace(/\b(no|nomor|blok|kav|gang|gg)\.?\s*[a-z0-9\-\/]+/gi, ' ')
+        .replace(/\b\d{5}\b/g, ' ')
+        .replace(/\b(kabupaten|kab|kecamatan|kec|kelurahan|kel|desa|ds|provinsi|prov|id|indonesia)\.?\b/gi, ' ')
+        .replace(/\s*,\s*/g, ', ')
+        .replace(/,\s*,+/g, ',')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/^,\s*|\s*,$/g, '')
+        .trim();
+
+    if (cleaned && cleaned.toLowerCase() !== original.toLowerCase()) {
+        candidates.push(cleaned);
+    }
+
+    // Jika dipisah koma, buat fallback bertahap (misal: bagian jalan + bagian daerah, lalu hanya bagian daerah)
+    const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 3) {
+        // Gabungkan bagian pertama (nama jalan) + 2 bagian wilayah (desa/kecamatan & kabupaten)
+        candidates.push(`${parts[0]}, ${parts[1]}, ${parts[2]}`);
+        // Hanya wilayah (desa/kelurahan, kecamatan, kabupaten)
+        candidates.push(parts.slice(1, 4).join(', '));
+    } else if (parts.length === 2) {
+        candidates.push(parts[1]);
+    }
+
+    return [...new Set(candidates.filter((q) => q.length >= 3))];
 }
 
 export function registerMapPicker(Alpine) {
@@ -148,17 +183,56 @@ export function registerMapPicker(Alpine) {
             return 'Rp ' + new Intl.NumberFormat('id-ID').format(this.fee);
         },
 
+        async queryNominatim(q) {
+            const params = new URLSearchParams({
+                format: 'json',
+                limit: '1',
+                countrycodes: 'id',
+                'accept-language': 'id',
+                q,
+            });
+
+            // Prioritaskan hasil di sekitar area outlet (±50 km) tanpa mengunci wilayah lain
+            if (cfg.tariff?.outlet) {
+                const lat = Number(cfg.tariff.outlet.lat);
+                const lng = Number(cfg.tariff.outlet.lng);
+                params.set('viewbox', `${lng - 0.5},${lat + 0.5},${lng + 0.5},${lat - 0.5}`);
+            }
+
+            const res = await fetch('https://nominatim.openstreetmap.org/search?' + params.toString());
+            return await res.json();
+        },
+
         async search() {
             if (this.query.trim().length < 3) { this.status = 'Ketik minimal 3 huruf.'; return; }
             this.status = 'Mencari lokasi di Indonesia…';
             try {
-                const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&accept-language=id&q=' + encodeURIComponent(this.query));
-                const data = await res.json();
-                if (! data.length) { this.status = 'Lokasi di Indonesia tidak ditemukan.'; return; }
-                const { lat, lon, display_name } = data[0];
-                map.setView([lat, lon], 17);
+                const candidates = buildSearchCandidates(this.query);
+                let found = null;
+                let usedFallback = false;
+
+                for (let i = 0; i < candidates.length; i++) {
+                    const data = await this.queryNominatim(candidates[i]);
+                    if (data && data.length > 0) {
+                        found = data[0];
+                        usedFallback = i > 0;
+                        break;
+                    }
+                }
+
+                if (! found) {
+                    this.status = 'Lokasi tidak ditemukan. Coba ketik nama jalan/desa saja atau klik langsung pada peta.';
+                    return;
+                }
+
+                const { lat, lon, display_name } = found;
+                map.setView([lat, lon], usedFallback ? 16 : 17);
                 this.place(parseFloat(lat), parseFloat(lon));
-                this.fillAddress(display_name);
+                // Simpan teks lengkap yang diketik pengguna jika menggunakan fallback area
+                this.fillAddress(usedFallback ? this.query.trim() : display_name);
+                if (usedFallback) {
+                    this.status = `Area ditemukan (${this.lat}, ${this.lng}). Geser pin biru jika perlu menyesuaikan titik rumah.`;
+                }
             } catch (e) {
                 this.status = 'Pencarian gagal. Klik peta secara manual.';
             }
