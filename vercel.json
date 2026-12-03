@@ -1,51 +1,17 @@
 {
     "version": 2,
-    "builds": [
-        {
-            "src": "api/index.php",
-            "use": "vercel-php@0.8.0",
-            "config": {
-                "includeFiles": [
-                    "app/**",
-                    "bootstrap/**",
-                    "config/**",
-                    "database/**",
-                    "resources/**",
-                    "routes/**",
-                    "storage/**",
-                    "vendor/**",
-                    ".env.example",
-                    "artisan",
-                    "composer.json",
-                    "composer.lock"
-                ]
-            }
-        },
-        {
-            "src": "public/**",
-            "use": "@vercel/static"
+    "framework": null,
+    "outputDirectory": "public",
+    "functions": {
+        "api/index.php": {
+            "runtime": "vercel-php@0.8.0",
+            "includeFiles": "{app,bootstrap,config,database,resources,routes,storage,vendor}/**"
         }
-    ],
-    "routes": [
+    },
+    "rewrites": [
         {
-            "src": "/build/(.*)",
-            "dest": "/public/build/$1"
-        },
-        {
-            "src": "/images/(.*)",
-            "dest": "/public/images/$1"
-        },
-        {
-            "src": "/favicon.ico",
-            "dest": "/public/favicon.ico"
-        },
-        {
-            "src": "/robots.txt",
-            "dest": "/public/robots.txt"
-        },
-        {
-            "src": "/(.*)",
-            "dest": "/api/index.php"
+            "source": "/(.*)",
+            "destination": "/api/index.php"
         }
     ]
 }
