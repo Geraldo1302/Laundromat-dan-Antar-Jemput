@@ -1,6 +1,7 @@
 <?php
 
-// Tangkap Fatal Error sebelum script mati tanpa output
+ob_start();
+
 register_shutdown_function(function () {
     $error = error_get_last();
     if ($error !== null && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
@@ -11,19 +12,6 @@ register_shutdown_function(function () {
         echo "FATAL ERROR:\n{$error['message']}\nFile: {$error['file']}:{$error['line']}";
     }
 });
-
-if (isset($_GET['envcheck'])) {
-    header('Content-Type: text/plain; charset=utf-8');
-    echo "PHP: " . PHP_VERSION . "\n";
-    echo "pdo_pgsql: " . (extension_loaded('pdo_pgsql') ? 'ADA' : 'TIDAK ADA') . "\n";
-    echo "pgsql: " . (extension_loaded('pgsql') ? 'ADA' : 'TIDAK ADA') . "\n";
-    echo "mbstring: " . (extension_loaded('mbstring') ? 'ADA' : 'TIDAK ADA') . "\n";
-    echo "openssl: " . (extension_loaded('openssl') ? 'ADA' : 'TIDAK ADA') . "\n";
-    echo "vendor/autoload: " . (file_exists(__DIR__ . '/../vendor/autoload.php') ? 'ADA' : 'TIDAK ADA') . "\n";
-    echo "DB_HOST: " . (getenv('DB_HOST') ?: ($_ENV['DB_HOST'] ?? 'KOSONG')) . "\n";
-    echo "APP_KEY: " . (getenv('APP_KEY') ? 'TERISI' : 'KOSONG') . "\n";
-    exit;
-}
 
 $tmpDirs = [
     '/tmp/storage/framework/views',
