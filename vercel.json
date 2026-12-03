@@ -1,16 +1,26 @@
 {
     "version": 2,
-    "framework": null,
-    "outputDirectory": "public",
-    "functions": {
-        "api/index.php": {
-            "runtime": "vercel-php@0.8.0",
-            "includeFiles": "{app,bootstrap,config,database,resources,routes,storage,vendor}/**"
+    "builds": [
+        {
+            "src": "api/index.php",
+            "use": "vercel-php@0.8.0",
+            "config": {
+                "includeFiles": "{app,bootstrap,config,database,resources,routes,storage,vendor}/**"
+            }
+        },
+        {
+            "src": "public/**",
+            "use": "@vercel/static"
         }
-    },
+    ],
     "routes": [
         {
-            "handle": "filesystem"
+            "src": "/(build|images|storage)/(.*)",
+            "dest": "/public/$1/$2"
+        },
+        {
+            "src": "/(favicon\\.ico|robots\\.txt)",
+            "dest": "/public/$1"
         },
         {
             "src": "/(.*)",
