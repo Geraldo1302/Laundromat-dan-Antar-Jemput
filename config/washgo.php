@@ -47,12 +47,9 @@ return [
     */
     'payment_banks' => [
         'bri' => ['BRI', 'payment_bri_number'],
-        'bca' => ['BCA', 'payment_bca_number'],
         'bni' => ['BNI', 'payment_bni_number'],
         'mandiri' => ['Mandiri', 'payment_mandiri_number'],
-        'bsi' => ['BSI', 'payment_bsi_number'],
-        'cimb' => ['CIMB Niaga', 'payment_cimb_number'],
-        'dana' => ['DANA', 'payment_dana_number'],
+        'bca' => ['BCA', 'payment_bca_number'],
     ],
 
     /*

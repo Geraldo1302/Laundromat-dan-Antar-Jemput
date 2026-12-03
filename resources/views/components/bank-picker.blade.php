@@ -1,5 +1,5 @@
 @props(['model' => 'paymentBank'])
-{{-- Pilihan tujuan transfer (bank & DANA). Butuh variabel copied + fungsi copyText() dari komponen Alpine induk. --}}
+{{-- Pilihan tujuan transfer bank. Butuh variabel copied + fungsi copyText() dari komponen Alpine induk. --}}
 <div class="grid gap-3 sm:grid-cols-2">
     @foreach (config('washgo.payment_banks') as $code => [$name, $settingKey])
         @php $number = \App\Models\Setting::read($settingKey); @endphp
@@ -7,7 +7,7 @@
             <div>
                 <div class="flex items-center gap-2 font-bold text-slate-800">
                     <input type="radio" name="payment_bank" value="{{ $code }}" x-model="{{ $model }}" class="accent-sky-500">
-                    <span>{{ $code === 'dana' ? 'DANA' : 'Bank '.$name }}</span>
+                    <span>Bank {{ $name }}</span>
                 </div>
                 <p class="mt-2 font-mono text-base font-bold text-slate-900">{{ $number }}</p>
                 <p class="text-xs text-slate-500">a.n. {{ \App\Models\Setting::read('payment_account_holder') }}</p>

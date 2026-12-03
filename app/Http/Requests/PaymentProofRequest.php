@@ -36,10 +36,10 @@ class PaymentProofRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'payment_bank.required_if' => 'Pilih bank / DANA tujuan transfer.',
+            'payment_bank.required_if' => 'Pilih bank tujuan transfer (BRI, BNI, Mandiri, atau BCA).',
             'payment_method.required' => 'Pilih metode pembayaran (COD, Transfer, atau QRIS).',
             'payment_method.in' => 'Metode pembayaran tidak valid.',
-            'payment_bank.in' => 'Bank / DANA tujuan tidak valid.',
+            'payment_bank.in' => 'Bank tujuan transfer tidak valid.',
             'payment_proof.uploaded' => 'Gambar gagal diunggah. Pastikan ukuran maksimal 2 MB (cek juga batas upload_max_filesize di PHP).',
             'payment_proof.file' => 'Bukti pembayaran harus berupa file.',
             'payment_proof.required' => 'Bukti pembayaran wajib diunggah untuk dikonfirmasi petugas.',

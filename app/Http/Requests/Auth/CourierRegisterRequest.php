@@ -3,13 +3,12 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\CourierProfile;
-use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 /**
- * MODUL III — Validasi pendaftaran kurir sesuai SOP (identitas, SIM, kendaraan, kontak darurat, dokumen).
+- MODUL III — Validasi pendaftaran kurir sesuai SOP (identitas, SIM, kendaraan, kontak darurat, dokumen).
  */
 class CourierRegisterRequest extends FormRequest
 {
@@ -20,7 +19,6 @@ class CourierRegisterRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        // Rapikan input: NIK/SIM hanya angka, plat huruf besar tanpa spasi ganda.
         $this->merge([
             'nik' => preg_replace('/\D+/', '', (string) $this->input('nik')),
             'sim_number' => preg_replace('/\D+/', '', (string) $this->input('sim_number')),
@@ -30,7 +28,7 @@ class CourierRegisterRequest extends FormRequest
 
     public function rules(): array
     {
-        $image = ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:2048'];
+        $image = ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024'];
 
         return [
             'name' => ['required', 'string', 'min:3', 'max:100'],
@@ -42,8 +40,11 @@ class CourierRegisterRequest extends FormRequest
 
             'nik' => [
                 'required', 'digits:16',
-                fn ($attribute, $value, $fail) => CourierProfile::where('nik_hash', CourierProfile::hashNik((string) $value))->exists()
-                    ? $fail('NIK ini sudah terdaftar sebagai kurir.') : null,
+                function ($attribute, $value, $fail) {
+                    if (CourierProfile::where('nik_hash', CourierProfile::hashNik((string) $value))->exists()) {
+                        $fail('NIK ini sudah terdaftar sebagai kurir.');
+                    }
+                },
             ],
             'vehicle_type' => ['required', Rule::in(['Motor', 'Mobil'])],
             'plate_number' => ['required', 'string', 'max:15', 'regex:/^[A-Z]{1,2} ?[0-9]{1,4} ?[A-Z]{0,3}$/', Rule::unique('users', 'plate_number')],
@@ -74,10 +75,10 @@ class CourierRegisterRequest extends FormRequest
             'plate_number.unique' => 'Plat nomor ini sudah terdaftar.',
             'emergency_phone.different' => 'Nomor kontak darurat harus berbeda dengan nomor HP Anda.',
             'agree_sop.accepted' => 'Anda harus menyetujui SOP kurir WashGo.',
-            '*.image' => 'File harus berupa gambar JPG atau PNG.',
-            '*.mimes' => 'Format file harus JPG, JPEG, atau PNG.',
-            '*.max' => 'Ukuran file maksimal 2 MB.',
-            '*.uploaded' => 'File gagal diunggah. Pastikan ukuran maksimal 2 MB.',
+            '*.image' => 'File harus berupa gambar JPG, PNG, atau WEBP.',
+            '*.mimes' => 'Format file harus JPG, JPEG, PNG, atau WEBP.',
+            '*.max' => 'Ukuran setiap foto maksimal 1 MB agar total unggahan tidak melebihi batas server.',
+            '*.uploaded' => 'File gagal diunggah. Pastikan ukuran tiap foto maksimal 1 MB.',
         ];
     }
 

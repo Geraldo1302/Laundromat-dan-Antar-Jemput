@@ -1,10 +1,15 @@
 /**
- * MODUL VII (frontend) — komponen Alpine "mapPicker" untuk memilih lokasi lewat peta.
- * Leaflet & CSS-nya dimuat malas (lazy) hanya di halaman yang memakai peta,
- * dan di-bundle oleh Vite sehingga CSP script tetap 'self'.
- * Tile: OpenStreetMap. Pencarian alamat: Nominatim (diizinkan di connect-src).
+- MODUL VII (frontend) — komponen Alpine "mapPicker" untuk memilih lokasi lewat peta.
+- Leaflet & CSS-nya dimuat malas (lazy) hanya di halaman yang memakai peta,
+- dan di-bundle oleh Vite sehingga CSP script tetap 'self'.
+- Tile: OpenStreetMap. Pencarian alamat: Nominatim wilayah Indonesia.
  */
 const EARTH_KM = 6371.0088;
+const INDONESIA_CENTER = [-2.5489, 118.0149];
+const INDONESIA_BOUNDS = [
+    [-11.5, 94.5], // Barat Daya Indonesia (Sabang / Pulau Rote)
+    [6.5, 141.5],  // Timur Laut Indonesia (Miangas / Merauke)
+];
 
 /** Jarak garis lurus (haversine), 1 desimal — sama dengan ShippingFeeService di server. */
 function distanceKm(a, b) {
@@ -29,7 +34,6 @@ function quoteFor(km, tariff) {
 
 export function registerMapPicker(Alpine) {
     Alpine.data('mapPicker', (cfg) => {
-    // Objek Leaflet disimpan di closure (bukan data reaktif) agar tidak dibungkus Proxy Alpine.
     let L = null;
     let map = null;
     let marker = null;
@@ -54,7 +58,7 @@ export function registerMapPicker(Alpine) {
                 import('leaflet/dist/leaflet.css'),
             ]);
             L = leaflet.default;
-            // Pin berbasis SVG inline (tanpa file gambar) -> tidak bergantung pada CSP/path aset.
+
             pinIcon = L.divIcon({
                 className: 'wg-pin',
                 html: '<svg width="32" height="42" viewBox="0 0 32 42" xmlns="http://www.w3.org/2000/svg"><path d="M16 0C7.2 0 0 7.1 0 15.9 0 27.8 16 42 16 42s16-14.2 16-26.1C32 7.1 24.8 0 16 0z" fill="#0ea5e9" stroke="#0369a1" stroke-width="1.5"/><circle cx="16" cy="16" r="6" fill="#fff"/></svg>',
@@ -62,22 +66,34 @@ export function registerMapPicker(Alpine) {
                 iconAnchor: [16, 42],
             });
 
-            map = L.map(this.$refs.map).setView([this.lat, this.lng], cfg.hasPoint ? 16 : 12);
+            const initialCenter = cfg.hasPoint
+                ? [Number(this.lat), Number(this.lng)]
+                : (cfg.tariff ? [Number(cfg.tariff.outlet.lat), Number(cfg.tariff.outlet.lng)] : INDONESIA_CENTER);
+            const initialZoom = cfg.hasPoint ? 16 : (cfg.tariff ? 13 : 5);
+
+            map = L.map(this.$refs.map, {
+                maxBounds: INDONESIA_BOUNDS,
+                maxBoundsViscosity: 0.8,
+                minZoom: 4,
+            }).setView(initialCenter, initialZoom);
+
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
-                attribution: '&copy; OpenStreetMap',
+                attribution: '© OpenStreetMap Indonesia',
             }).addTo(map);
 
-            // Titik outlet + info tarif (opsional, hanya di form alamat pelanggan).
             if (cfg.tariff) {
                 const o = cfg.tariff.outlet;
                 L.circleMarker([o.lat, o.lng], { radius: 9, color: '#0369a1', weight: 3, fillColor: '#38bdf8', fillOpacity: 0.9 })
                     .addTo(map).bindTooltip('Outlet WashGo', { permanent: true, direction: 'top', offset: [0, -8] });
-                if (! cfg.hasPoint) map.setView([o.lat, o.lng], 13);
             }
 
-            if (cfg.hasPoint) this.place(this.lat, this.lng);
-            else { this.lat = ''; this.lng = ''; }
+            if (cfg.hasPoint) {
+                this.place(this.lat, this.lng);
+            } else {
+                this.lat = '';
+                this.lng = '';
+            }
 
             map.on('click', (e) => this.place(e.latlng.lat, e.latlng.lng, true));
         },
@@ -101,7 +117,6 @@ export function registerMapPicker(Alpine) {
             if (reverse) this.reverse(lat, lng);
         },
 
-        /** Hitung jarak outlet -> titik terpilih beserta zona & ongkir, lalu gambar garis di peta. */
         updateQuote(lat, lng) {
             if (! cfg.tariff) return;
             const o = cfg.tariff.outlet;
@@ -135,11 +150,11 @@ export function registerMapPicker(Alpine) {
 
         async search() {
             if (this.query.trim().length < 3) { this.status = 'Ketik minimal 3 huruf.'; return; }
-            this.status = 'Mencari…';
+            this.status = 'Mencari lokasi di Indonesia…';
             try {
-                const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&q=' + encodeURIComponent(this.query));
+                const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&accept-language=id&q=' + encodeURIComponent(this.query));
                 const data = await res.json();
-                if (! data.length) { this.status = 'Lokasi tidak ditemukan.'; return; }
+                if (! data.length) { this.status = 'Lokasi di Indonesia tidak ditemukan.'; return; }
                 const { lat, lon, display_name } = data[0];
                 map.setView([lat, lon], 17);
                 this.place(parseFloat(lat), parseFloat(lon));
@@ -151,13 +166,12 @@ export function registerMapPicker(Alpine) {
 
         async reverse(lat, lng) {
             try {
-                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=id&lat=${lat}&lon=${lng}`);
                 const data = await res.json();
                 if (data.display_name) this.fillAddress(data.display_name);
             } catch (e) { /* alamat diisi manual */ }
         },
 
-        /** Isi alamat otomatis hanya bila pelanggan belum menulis apa pun. */
         fillAddress(text) {
             const el = this.$refs.address;
             if (el && ! el.value.trim()) el.value = text;

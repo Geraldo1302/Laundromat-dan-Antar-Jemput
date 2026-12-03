@@ -22,6 +22,17 @@
         </div>
     </details>
 
+    @if ($errors->any())
+        <div class="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700" role="alert">
+            <p class="font-bold">Pendaftaran belum dapat diproses. Periksa kesalahan berikut:</p>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-xs">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('register.courier.store') }}" enctype="multipart/form-data" class="mt-6 space-y-6">
         @csrf
 
