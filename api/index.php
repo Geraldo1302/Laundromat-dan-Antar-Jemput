@@ -1,6 +1,9 @@
 <?php
 
-// Pastikan direktori cache sementara di /tmp tersedia
+ini_set('display_errors', '1');
+ini_set('display_startup_errors', '1');
+error_reporting(E_ALL);
+
 $tmpDirs = [
     '/tmp/storage/framework/views',
     '/tmp/storage/framework/cache',
@@ -14,7 +17,6 @@ foreach ($tmpDirs as $dir) {
     }
 }
 
-// Arahkan seluruh cache & view compiled Laravel ke /tmp (karena Vercel read-only)
 putenv('VIEW_COMPILED_PATH=/tmp/storage/framework/views');
 putenv('APP_CONFIG_CACHE=/tmp/bootstrap/cache/config.php');
 putenv('APP_EVENTS_CACHE=/tmp/bootstrap/cache/events.php');
