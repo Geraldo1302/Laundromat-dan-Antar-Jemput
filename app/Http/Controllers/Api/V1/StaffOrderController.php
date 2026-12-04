@@ -33,7 +33,7 @@ class StaffOrderController extends Controller
 
     public function confirm(Order $order, Request $request, OrderWorkflow $workflow)
     {
-        Gate::authorize('operate', $order);
+        Gate::authorize('confirm', $order);
 
         return new OrderResource($workflow->confirm($order, $request->user()));
     }

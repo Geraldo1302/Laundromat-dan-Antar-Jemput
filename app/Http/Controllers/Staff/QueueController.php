@@ -8,6 +8,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Services\OrderWorkflow;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 
 /** Dashboard Staff: melihat pesanan, konfirmasi, timbang, ubah status proses, konfirmasi bayar, serah terima. */
@@ -20,11 +21,18 @@ class QueueController extends Controller
         'delivery' => 'Serah Terima',
     ];
 
+    /** Tab yang tersedia: admin tidak memiliki tab "Pesanan Baru" (konfirmasi hanya oleh staff). */
+    private function tabsFor(Request $request): array
+    {
+        return $request->user()->isAdmin() ? Arr::except(self::TABS, ['new']) : self::TABS;
+    }
+
     public function index(Request $request)
     {
-        $tab = array_key_exists((string) $request->query('tab'), self::TABS) ? $request->query('tab') : 'new';
+        $tabs = $this->tabsFor($request);
+        $tab = array_key_exists((string) $request->query('tab'), $tabs) ? $request->query('tab') : array_key_first($tabs);
 
-        $counts = collect(self::TABS)->map(fn ($label, $key) => Order::inTab($key)->count());
+        $counts = collect($tabs)->map(fn ($label, $key) => Order::inTab($key)->count());
 
         $orders = Order::inTab($tab)
             ->with(['customer', 'items.service', 'zone', 'handler', 'pickupCourier', 'deliveryCourier'])
@@ -39,7 +47,7 @@ class QueueController extends Controller
 
     public function confirm(Order $order, Request $request, OrderWorkflow $workflow)
     {
-        Gate::authorize('operate', $order);
+        Gate::authorize('confirm', $order);
         $workflow->confirm($order, $request->user());
 
         return redirect()->route('staff.queue', ['tab' => 'pickup'])->with('success', "Pesanan {$order->order_code} dikonfirmasi.");

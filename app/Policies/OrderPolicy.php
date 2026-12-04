@@ -63,6 +63,12 @@ class OrderPolicy
         return $user->isStaff() || $user->isAdmin();
     }
 
+    /** Konfirmasi pesanan baru — hanya staff. Admin tidak boleh. */
+    public function confirm(User $user, Order $order): bool
+    {
+        return $user->isStaff();
+    }
+
     /** Konfirmasi pembayaran (lunas / tolak bukti) — hanya staff. Admin tidak boleh. */
     public function verifyPayment(User $user, Order $order): bool
     {

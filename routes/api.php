@@ -42,7 +42,7 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::middleware('role:staff,admin')->prefix('staff')->name('staff.')->group(function () {
             Route::get('orders', [V1\StaffOrderController::class, 'index'])->name('orders.index');
             Route::get('orders/{order}', [V1\StaffOrderController::class, 'show'])->name('orders.show');
-            Route::post('orders/{order}/confirm', [V1\StaffOrderController::class, 'confirm'])->name('orders.confirm');
+            Route::post('orders/{order}/confirm', [V1\StaffOrderController::class, 'confirm'])->middleware('role:staff')->name('orders.confirm');
             Route::post('orders/{order}/receive', [V1\StaffOrderController::class, 'receive'])->name('orders.receive');
             Route::post('orders/{order}/handover', [V1\StaffOrderController::class, 'handover'])->name('orders.handover');
             Route::post('orders/{order}/weigh', [V1\StaffOrderController::class, 'weigh'])->name('orders.weigh');

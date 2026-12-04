@@ -7,7 +7,7 @@
 @php
     $user = auth()->user();
     $initial = \Illuminate\Support\Str::of($user->name)->substr(0, 1)->upper();
-    $staffTab = request()->query('tab', 'new');
+    $staffTab = request()->query('tab', $user->isAdmin() ? 'pickup' : 'new');
 
     // Setiap item: route, label, ikon, active (bool), params (opsional),
     // hash (opsional: panel di halaman yang sama), default (panel pembuka), page (sedang di halaman itu?)
@@ -24,12 +24,13 @@
         return $out;
     };
 
-    $staffLinks = [
-        $item('staff.queue', 'Pesanan Baru', 'clipboard-list', request()->routeIs('staff.*') && $staffTab === 'new', ['params' => ['tab' => 'new']]),
+    // "Pesanan Baru" (konfirmasi pesanan) hanya untuk staff; admin tidak memiliki menu ini.
+    $staffLinks = array_values(array_filter([
+        $user->isAdmin() ? null : $item('staff.queue', 'Pesanan Baru', 'clipboard-list', request()->routeIs('staff.*') && $staffTab === 'new', ['params' => ['tab' => 'new']]),
         $item('staff.queue', 'Jemput / Terima Cucian', 'map-pin', request()->routeIs('staff.*') && $staffTab === 'pickup', ['params' => ['tab' => 'pickup']]),
         $item('staff.queue', 'Proses Outlet', 'washing-machine', request()->routeIs('staff.*') && $staffTab === 'outlet', ['params' => ['tab' => 'outlet']]),
         $item('staff.queue', 'Serah Terima', 'truck', request()->routeIs('staff.*') && $staffTab === 'delivery', ['params' => ['tab' => 'delivery']]),
-    ];
+    ]));
 
     $courierTab = request()->query('tab', 'pickup');
     $courierLinks = [

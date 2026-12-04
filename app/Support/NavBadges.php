@@ -8,6 +8,7 @@ use App\Enums\ServiceType;
 use App\Models\CourierProfile;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Arr;
 
 /**
  * Angka pemberitahuan di menu samping (misalnya "Tugas Pengantaran (1)") untuk admin, staff, dan kurir.
@@ -19,7 +20,7 @@ class NavBadges
     public static function for(User $user): array
     {
         return match (true) {
-            $user->isAdmin() => self::admin() + self::staff(),
+            $user->isAdmin() => self::admin() + Arr::except(self::staff(), ['staff.queue:new']),
             $user->isStaff() => self::staff(),
             $user->isCourier() => self::courier($user),
             default => [],
