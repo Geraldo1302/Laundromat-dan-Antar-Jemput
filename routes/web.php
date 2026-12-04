@@ -89,13 +89,13 @@ Route::middleware(['auth', 'role:customer'])->prefix('dashboard')->name('custome
 */
 Route::middleware(['auth', 'role:staff,admin'])->prefix('staff')->name('staff.')->group(function () {
     Route::get('/', [Staff\QueueController::class, 'index'])->name('queue');
-    Route::post('/orders/{order}/receive', [Staff\QueueController::class, 'receive'])->name('orders.receive');
-    Route::post('/orders/{order}/handover', [Staff\QueueController::class, 'handover'])->name('orders.handover');
-    Route::post('/orders/{order}/weigh', [Staff\QueueController::class, 'weigh'])->name('orders.weigh');
-    Route::post('/orders/{order}/advance', [Staff\QueueController::class, 'advance'])->name('orders.advance');
 
-    // Konfirmasi pesanan baru & konfirmasi pembayaran (lunas / tolak bukti) HANYA untuk staff — admin tidak memiliki akses.
+    // Semua proses outlet (konfirmasi, terima, timbang, cuci/setrika, serah terima) & konfirmasi pembayaran HANYA untuk staff — admin hanya melihat.
     Route::middleware('role:staff')->group(function () {
+        Route::post('/orders/{order}/receive', [Staff\QueueController::class, 'receive'])->name('orders.receive');
+        Route::post('/orders/{order}/handover', [Staff\QueueController::class, 'handover'])->name('orders.handover');
+        Route::post('/orders/{order}/weigh', [Staff\QueueController::class, 'weigh'])->name('orders.weigh');
+        Route::post('/orders/{order}/advance', [Staff\QueueController::class, 'advance'])->name('orders.advance');
         Route::post('/orders/{order}/confirm', [Staff\QueueController::class, 'confirm'])->name('orders.confirm');
         Route::post('/orders/{order}/pay', [Staff\QueueController::class, 'pay'])->name('orders.pay');
         Route::patch('/orders/{order}/payment/approve', [Admin\PaymentVerificationController::class, 'approve'])->name('orders.payment.approve');

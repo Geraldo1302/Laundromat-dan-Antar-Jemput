@@ -57,10 +57,10 @@ class OrderPolicy
             && in_array($order->status, [OrderStatus::PendingConfirmation, OrderStatus::PendingPickup], true);
     }
 
-    /** Operasional outlet (konfirmasi, timbang, ubah status, serah terima) — staff/admin. Konfirmasi bayar: lihat verifyPayment (staff saja). */
+    /** Operasional outlet (terima, timbang, ubah status proses, serah terima) — HANYA staff. Admin hanya melihat. */
     public function operate(User $user, Order $order): bool
     {
-        return $user->isStaff() || $user->isAdmin();
+        return $user->isStaff();
     }
 
     /** Konfirmasi pesanan baru — hanya staff. Admin tidak boleh. */

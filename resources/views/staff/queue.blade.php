@@ -18,6 +18,8 @@
 
     // Konfirmasi pembayaran hanya untuk staff; admin yang membuka antrean hanya melihat.
     $canVerifyPayment = auth()->user()->isStaff();
+    // Proses outlet (terima, timbang, cuci/setrika, serah terima) hanya staff; admin hanya melihat.
+    $canOperate = auth()->user()->isStaff();
     $paymentRoutePrefix = 'staff.orders.payment';
 
     // Sub-panel (filter) per tab: berdasarkan status yang ada di tab tersebut.
@@ -219,7 +221,9 @@
 
                 {{-- Aksi satu klik --}}
                 <div class="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-                    @if ($order->status === OrderStatus::PendingConfirmation)
+                    @if (! $canOperate)
+                        <span class="text-xs text-slate-500">Hanya lihat. Proses outlet dikerjakan oleh staff.</span>
+                    @elseif ($order->status === OrderStatus::PendingConfirmation)
                         <form method="POST" action="{{ route('staff.orders.confirm', $order) }}">@csrf
                             <button class="btn-primary btn-sm">Konfirmasi Pesanan</button></form>
                     @elseif ($order->status === OrderStatus::PendingPickup)
@@ -249,7 +253,7 @@
                 </div>
 
                 {{-- Modal input timbangan --}}
-                @if ($order->status === OrderStatus::PickingUp)
+                @if ($canOperate && $order->status === OrderStatus::PickingUp)
                     <div x-cloak x-show="weigh" x-transition.opacity class="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4 backdrop-blur-sm"
                          x-on:keydown.escape.window="weigh = false" role="dialog" aria-modal="true" aria-label="Input timbangan {{ $order->order_code }}">
                         <form method="POST" action="{{ route('staff.orders.weigh', $order) }}" class="wg-modal-panel rounded-3xl border border-sky-100 bg-white shadow-2xl w-full max-w-md p-6"
